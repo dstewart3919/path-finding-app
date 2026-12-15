@@ -1,0 +1,44 @@
+/* VOICE   everyday learning tool, built with an expert's precision
+   IDEA    an orienteering map: the maze is printed terrain, every route is the magenta course overprint
+   PICTURE the live map (or 3D model) fills the stage; explored ground tints like flood water
+   COLOUR  paper #fbfbf2, ink #13242e, sea #bfe3ee, open-land yellow, contour brown, course magenta #d6127e; night #0a161c
+   TYPE    Overpass 800 + Overpass
+   LAYOUT  laptop: map left, legend-style panel right; phone: map on top, controls scroll under a sticky run bar */
+:root{color-scheme:light dark;
+--bg:light-dark(#efecdd,#0a161c);--paper:light-dark(#fbfbf2,#183039);--panel:light-dark(#fffffa,#0e1d24);
+--ink:light-dark(#13242e,#e2ebed);--muted:light-dark(#55656d,#93a7ae);--rule:light-dark(#d8d7c8,#22363f);
+--wall:light-dark(#13242e,#03090c);--block:light-dark(#3d5a6b,#62808f);
+--sea:light-dark(#bfe3ee,#1a4f63);--sea2:light-dark(#3c99c9,#4ab6e0);--land:light-dark(#f5de85,#5d5021);--land2:light-dark(#d4931a,#e3b443);
+--contour:light-dark(#a8551b,#da8f53);--scan:light-dark(#ecd4bd,#3d3124);--grey:light-dark(#d5d6cd,#2a3940);--dead:light-dark(#b9c1c4,#3a4950);
+--route:light-dark(#d6127e,#ff4fa3);--veg1:light-dark(#d6ecc4,#1c3a27);--veg2:light-dark(#a4d58e,#275031);--veg3:light-dark(#5fb658,#3b7d3d);
+--focus:light-dark(#1d6fd8,#7fb6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,ui-sans-serif,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* header */
+.top{display:flex;align-items:center;gap:12px;padding:max(4px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));background:var(--panel);border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;font-weight:800;font-size:20px;letter-spacing:-.02em;white-space:nowrap;min-height:48px}
+.brand svg{flex:none}
+.tabs{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.tabs a{display:flex;align-items:center;min-height:48px;padding:0 12px;color:var(--muted);text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--route)}
+@media (max-width:600px){.brand span{display:none}.tabs{margin-left:0;flex:1;justify-content:space-between}.tabs a{padding:0 6px;font-size:14px}}
+
+/* layout */
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.stage{position:relative;min-height:0;overflow:hidden;background:var(--bg)}
+#map2d,.v3,.v3 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#map2d,.v3 canvas{touch-action:none}
+.app[data-view=maze3d] #map2d,.app:not([data-view=maze3d]) .v3{display:none}
+.panel{min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-left:1px solid var(--rule);padding-bottom:max(28px,env(safe-area-inset-bottom))}
+.app[data-view=compare]{display:block;overflow-y:auto}
+.app[data-view=compare]>.stage,.app[data-view=compare]>.panel,.app:not([data-view=compare])>.compare{display:none}
+@media (max-width:899px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,56fr) minmax(0,44fr)}.panel{border-left:0;border-top:1px solid var(--rule)}}
+@media (max-width:899px) and (max-height:560px) and (orientation:landscape){.app{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:none}.panel{border-top:0;border-left:1px solid var(--rule)}}

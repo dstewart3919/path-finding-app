@@ -1,0 +1,261 @@
+<header class="top">
+  <a class="brand" href="#map" aria-label="Path Finding App, 2D maze">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g fill="none" stroke="var(--route)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M8 16.5 3 25.5h10z"/><circle cx="22" cy="8.5" r="5.6"/><circle cx="22" cy="8.5" r="2.6"/><path d="m10.8 19.2 7.3-6.9"/></g></svg>
+    <span>Path Finding App</span>
+  </a>
+  <nav class="tabs" aria-label="Views">
+    <a href="#map" data-view="map">2D maze</a>
+    <a href="#maze3d" data-view="maze3d">3D maze</a>
+    <a href="#compare" data-view="compare">Compare</a>
+    <a href="#replan" data-view="replan">Replan</a>
+  </nav>
+</header>
+
+<style>
+.hud{position:absolute;left:12px;top:10px;right:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.chip{background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--rule);border-radius:999px;padding:5px 12px 3px;font-size:14px;line-height:1.35;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.chip b{font-weight:800}
+.cap{position:absolute;left:12px;bottom:6px;max-width:calc(100% - 24px);font-size:13px;line-height:1.35;color:var(--muted);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:3px 8px 1px;border-radius:6px}
+.hint3{position:absolute;right:12px;bottom:34px;font-size:13px;color:var(--muted);pointer-events:none;text-align:right}
+.load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:var(--bg)}
+.load p{margin:12px 0;max-width:34ch}
+.spin{width:36px;height:36px;margin:auto;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--route);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media (max-width:600px){.hint3{display:none}}
+</style>
+<main class="app" id="app" data-view="map">
+  <section class="stage" id="stage" aria-label="Map">
+    <canvas id="map2d" role="img" aria-label="Maze map. Drag to draw walls; drag the start triangle or the finish circle to move them."></canvas>
+    <div class="v3" id="v3"></div>
+    <div class="hud"><div class="chip" id="chip" aria-live="polite"><b>A*</b> getting ready</div></div>
+    <div class="cap" id="cap"></div>
+    <div class="hint3" id="hint3" hidden>Drag to orbit · pinch or scroll to zoom · two fingers or right-drag to pan</div>
+    <div class="load" id="load3" hidden><div><div class="spin" id="spin3"></div><p id="loadMsg">Loading the 3D engine…</p><button class="btn" id="retry3" hidden>Try again</button></div></div>
+  </section>
+
+  <style>
+  .runbar{position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--rule);padding:10px 16px;display:flex;gap:8px;align-items:center}
+  .btn{min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;border:1px solid var(--rule);background:var(--paper);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+  .btn:hover{border-color:var(--muted)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:var(--route);border-color:var(--route);color:#fff}
+  .btn svg{width:18px;height:18px;flex:none}
+  .btn[disabled]{opacity:.4;cursor:default;transform:none}
+  .runbar .btn{padding:0 12px}
+  .speed{flex:1;display:grid;font-size:13px;color:var(--muted);line-height:1.1;margin-left:4px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;cursor:pointer;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--rule)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--route);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--route);margin-top:-9px}
+  input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--rule)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--route);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--route)}
+  .stats{padding:12px 16px 14px;border-bottom:1px solid var(--rule)}
+  .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .st{display:grid;align-content:start}
+  .st span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st b{font-size:clamp(19px,5.4vw,24px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+  .st b small{font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
+  .verdict{margin:10px 0 0;font-size:15px;line-height:1.45;display:flex;gap:8px;align-items:flex-start}
+  .verdict svg{flex:none;width:20px;height:20px;margin-top:1px}
+  .sub{font-size:13px;color:var(--muted);margin:6px 0 0;font-variant-numeric:tabular-nums}
+  </style>
+  <aside class="panel" id="panel" aria-label="Controls">
+    <div class="runbar">
+      <button class="btn primary" id="bRun" title="Run (space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg><span>Run</span></button>
+      <button class="btn" id="bPause" aria-label="Pause" title="Pause or resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z" fill="currentColor"/></svg></button>
+      <button class="btn" id="bStep" aria-label="Step" title="One step (right arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5v15l10-7.5zm11.5 0h3v15h-3z" fill="currentColor"/></svg></button>
+      <button class="btn" id="bReset" aria-label="Clear the search" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 1 0 2.3-5.4"/><path d="M4.6 4.4v4.2h4.2"/></svg></button>
+      <label class="speed"><span>Speed</span><input type="range" id="speed" min="1" max="10" step="1" aria-label="Animation speed"></label>
+    </div>
+
+    <section class="stats" aria-label="Results">
+      <div class="figs">
+        <div class="st"><span id="l1">Expanded</span><b id="f1">—</b></div>
+        <div class="st"><span id="l2">Route cost</span><b id="f2">—</b></div>
+        <div class="st"><span id="l3">Moves</span><b id="f3">—</b></div>
+        <div class="st"><span id="l4">Time</span><b id="f4">—</b></div>
+      </div>
+      <p class="verdict" id="verdict"></p>
+      <p class="sub" id="substat"></p>
+    </section>
+
+    <style>
+    .sec{padding:14px 16px 16px;border-bottom:1px solid var(--rule)}
+    .sec h2{font-size:17px;font-weight:800;margin:0 0 6px;letter-spacing:-.01em;line-height:1.2}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .field{display:grid;gap:4px;margin-top:12px}
+    .field>span{font-size:13px;color:var(--muted)}
+    .field>span b{color:var(--ink);font-weight:700}
+    select,input[type=number]{min-height:44px;border:1px solid var(--rule);border-radius:10px;background:var(--paper);padding:0 12px;font-size:16px;width:100%}
+    input[type=number]{width:9em;font-variant-numeric:tabular-nums}
+    .seg{display:flex;flex-wrap:wrap;gap:6px}
+    .seg button{min-height:40px;padding:2px 13px 0;border-radius:999px;border:1px solid var(--rule);background:var(--paper);font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+    .seg button:hover{border-color:var(--muted)}
+    .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+    .check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:15px;cursor:pointer}
+    .check input{width:20px;height:20px;accent-color:var(--route);flex:none;margin:0}
+    .desc{font-size:15px;margin:8px 0 0;line-height:1.5}
+    .note{font-size:14px;color:var(--muted);margin:8px 0 0;line-height:1.45}
+    .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+    .badge{font-size:13px;line-height:1.3;padding:4px 8px 2px;border-radius:6px;background:var(--paper);border:1px solid var(--rule);white-space:nowrap}
+    .badge.ok{border-color:color-mix(in srgb,var(--sea2) 60%,var(--rule));color:var(--ink)}
+    .badge.ok::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sea2);margin-right:6px;vertical-align:1px}
+    .warn{display:flex;gap:8px;font-size:14px;line-height:1.45;margin:12px 0 0;color:var(--ink)}
+    .warn svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--contour)}
+    </style>
+
+    <section class="sec" data-views="map maze3d" aria-labelledby="hAlgo">
+      <h2 id="hAlgo">Algorithm</h2>
+      <select id="algo" aria-label="Algorithm"></select>
+      <p class="desc" id="algoDesc"></p>
+      <div class="badges" id="algoBadges"></div>
+      <label class="field" data-need="h"><span>Heuristic</span>
+        <select id="metric">
+          <option value="manhattan">Manhattan: |dx| + |dy|</option>
+          <option value="octile">Octile: diagonal distance</option>
+          <option value="euclid">Euclidean: straight line</option>
+          <option value="cheby">Chebyshev: max(|dx|, |dy|)</option>
+          <option value="zero">None: h = 0</option>
+        </select>
+      </label>
+      <label class="field" data-need="w"><span>Heuristic weight w = <b id="wVal">2</b></span><input type="range" id="weight" min="1" max="5" step="0.25"></label>
+      <label class="field" data-need="beam"><span>Beam width k = <b id="beamVal">12</b></span><input type="range" id="beamW" min="1" max="64" step="1"></label>
+      <label class="field" data-need="lm"><span>Landmarks = <b id="lmVal">8</b></span><input type="range" id="lmK" min="1" max="16" step="1"></label>
+      <div class="field" data-need="hand"><span>Hand on the wall</span><div class="seg" id="hand" role="group" aria-label="Hand on the wall"><button data-v="left">Left hand</button><button data-v="right">Right hand</button></div></div>
+      <p class="warn" id="warn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v5m0 2.6v.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span id="warnText"></span></p>
+    </section>
+
+    <section class="sec" data-views="map" aria-labelledby="hMaze">
+      <h2 id="hMaze">Maze</h2>
+      <label class="field"><span>Generator</span><select id="gen2"></select></label>
+      <p class="note" id="gen2Note"></p>
+      <div class="field"><span>Size</span><div class="seg" id="size2" role="group" aria-label="Maze size"><button data-v="S">Small</button><button data-v="M">Medium</button><button data-v="L">Large</button><button data-v="XL">Huge</button></div></div>
+      <label class="field" id="loopsF2"><span>Extra openings (loops) <b id="loops2Val">6%</b></span><input type="range" id="loops2" min="0" max="40" step="1"></label>
+      <div class="field"><span>Seed</span><div class="row"><input type="number" id="seed2" inputmode="numeric" min="1" max="999999" aria-label="Seed"><button class="btn" id="newMaze2">New maze</button></div></div>
+      <label class="check"><input type="checkbox" id="animBuild"> Animate the build</label>
+      <label class="check"><input type="checkbox" id="diag"> Diagonal moves (never through a wall corner)</label>
+    </section>
+
+    <section class="sec" data-views="map replan" aria-labelledby="hDraw">
+      <h2 id="hDraw">Draw</h2>
+      <div class="seg" id="tool" role="group" aria-label="Drawing tool"><button data-v="wall">Wall</button><button data-v="erase">Erase</button><button data-v="terrain">Terrain</button><button data-v="start" data-views="map">Start</button><button data-v="goal" data-views="map">Finish</button></div>
+      <div class="field" id="terrainF"><span>Terrain cost</span><div class="seg" id="terrain" role="group" aria-label="Terrain cost"><button data-v="2">Slow ×2</button><button data-v="4">Walk ×4</button><button data-v="8">Fight ×8</button></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="undo">Undo</button><button class="btn" id="clearWalls">Clear walls</button><button class="btn" id="clearTerrain">Clear terrain</button></div>
+      <p class="note" id="drawNote">Drag on the map to draw. Drag the triangle (start) or the double circle (finish) to move them.</p>
+    </section>
+
+    <section class="sec" data-views="maze3d" aria-labelledby="h3">
+      <h2 id="h3">3D maze</h2>
+      <label class="field"><span>Generator</span><select id="gen3"></select></label>
+      <p class="note" id="gen3Note"></p>
+      <div class="field"><span>Size (cells across × deep × floors)</span><div class="seg" id="size3" role="group" aria-label="3D maze size"><button data-v="S">5×5×3</button><button data-v="M">8×8×4</button><button data-v="L">12×12×5</button><button data-v="XL">16×16×7</button></div></div>
+      <label class="field"><span>Extra openings (loops) <b id="loops3Val">10%</b></span><input type="range" id="loops3" min="0" max="40" step="1"></label>
+      <label class="field"><span>Cost of climbing one level ×<b id="climbVal">1</b></span><input type="range" id="climb" min="1" max="4" step="0.5"></label>
+      <div class="field"><span>Seed</span><div class="row"><input type="number" id="seed3" inputmode="numeric" min="1" max="999999" aria-label="3D seed"><button class="btn" id="newMaze3">New maze</button></div></div>
+    </section>
+
+    <section class="sec" data-views="maze3d" aria-labelledby="h3v">
+      <h2 id="h3v">View</h2>
+      <label class="field"><span>Floor spacing <b id="spacingVal">3.2</b></span><input type="range" id="spacing" min="1.1" max="5" step="0.1"></label>
+      <label class="field"><span>Floors shown</span><select id="focus"></select></label>
+      <div class="field"><span>Tap a floor tile to move the</span><div class="seg" id="tap" role="group" aria-label="Tap sets"><button data-v="start">Start</button><button data-v="goal">Finish</button><button data-v="none">Nothing</button></div></div>
+      <label class="check"><input type="checkbox" id="autoRot"> Turn slowly</label>
+      <div class="row" style="margin-top:8px"><button class="btn" id="resetCam">Reset view</button></div>
+    </section>
+
+    <section class="sec" data-views="replan" aria-labelledby="hRp">
+      <h2 id="hRp">Robot in unknown terrain</h2>
+      <p class="desc">The robot sees only walls within its sensor range and assumes the rest is open. Each time it spots a new wall, D* Lite repairs its plan; A* would plan again from scratch. Pale walls are ones it has not seen yet.</p>
+      <label class="field"><span>Sensor range <b id="sensorVal">2</b> cells</span><input type="range" id="sensor" min="1" max="6" step="1"></label>
+      <label class="check"><input type="checkbox" id="diagR"> Diagonal moves</label>
+      <p class="note">Draw walls in its way while it drives. The map is a copy of your 2D maze; Reset copies it again.</p>
+    </section>
+
+    <style>
+    .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;font-size:14px;line-height:1.3}
+    .legend>div{display:flex;align-items:center;gap:8px}
+    .sw{width:18px;height:18px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent)}
+    .legend svg{flex:none}
+    </style>
+    <section class="sec" aria-labelledby="hLeg">
+      <h2 id="hLeg">Legend</h2>
+      <div class="legend">
+        <div><i class="sw" style="background:var(--paper)"></i>Open ground</div>
+        <div><i class="sw" style="background:var(--wall)"></i>Wall</div>
+        <div><i class="sw" style="background:var(--sea)"></i>Explored</div>
+        <div><i class="sw" style="background:var(--sea2)"></i>Frontier</div>
+        <div><i class="sw" style="background:var(--land)"></i>Explored from the finish</div>
+        <div><i class="sw" style="background:var(--land2)"></i>Frontier from the finish</div>
+        <div><i class="sw" style="background:var(--scan)"></i>Scanned (JPS)</div>
+        <div><i class="sw" style="background:var(--grey)"></i>Filled or pruned</div>
+        <div><i class="sw" style="background:var(--dead)"></i>Walked back</div>
+        <div><i class="sw" style="background:var(--veg1)"></i>Slow ×2</div>
+        <div><i class="sw" style="background:var(--veg2)"></i>Walk ×4</div>
+        <div><i class="sw" style="background:var(--veg3)"></i>Fight ×8</div>
+        <div><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.5 2.5 14h13z" fill="none" stroke="var(--route)" stroke-width="2" stroke-linejoin="round"/></svg>Start</div>
+        <div><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><g fill="none" stroke="var(--route)" stroke-width="1.8"><circle cx="9" cy="9" r="7"/><circle cx="9" cy="9" r="3.8"/></g></svg>Finish</div>
+        <div><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14" stroke="var(--route)" stroke-width="4" stroke-linecap="round"/></svg>Route</div>
+        <div><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="3" width="12" height="12" fill="none" stroke="var(--contour)" stroke-width="2"/></svg>Landmark (ALT)</div>
+      </div>
+    </section>
+  </aside>
+
+  <style>
+  .compare{padding:clamp(20px,3vw,40px) max(16px,4vw) max(40px,env(safe-area-inset-bottom))}
+  .cmpw{max-width:1240px;margin:0 auto}
+  .compare h1{font-size:clamp(28px,4.2vw,44px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0;text-wrap:balance;max-width:26ch}
+  .lede{font-size:17px;max-width:70ch;margin:12px 0 0}
+  .cmpctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:18px 0 22px}
+  .cmpctl .check{margin:0}
+  .cmpbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start}
+  @media (max-width:900px){.cmpbody{grid-template-columns:minmax(0,1fr)}}
+  .h2{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;line-height:1.2}
+  .cmpchart{margin:0}
+  .cmpchart figcaption{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;line-height:1.2}
+  .bars{display:grid;grid-template-columns:minmax(6.5em,auto) minmax(0,1fr) auto;gap:5px 10px;align-items:center;font-size:14px}
+  .bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bt{position:relative;height:18px}
+  .bt .tk{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--rule)}
+  .bt i{position:absolute;left:0;top:2px;bottom:2px;border-radius:2px;background:var(--sea2)}
+  .bt i.longer{background:var(--dead)}.bt i.any{background:var(--contour)}.bt i.none{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}
+  .bv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .axis{position:relative;height:18px;font-size:13px;color:var(--muted)}
+  .axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+  .card{display:grid;gap:4px;align-content:start;background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:8px;cursor:pointer;text-align:left;font-size:13px;line-height:1.3}
+  .card:hover{border-color:var(--muted)}
+  .card canvas{width:100%;height:auto;image-rendering:pixelated;display:block;border-radius:4px}
+  .card b{font-size:15px;font-weight:800}
+  .card .ok{color:var(--sea2)}.card .longer{color:var(--muted)}.card .none{color:var(--contour)}
+  .scroll{overflow-x:auto;margin-top:8px}
+  table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+  th,td{padding:9px 10px 7px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th{font-size:13px;color:var(--muted);font-weight:600}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  tbody tr{cursor:pointer}
+  tbody tr:hover td{background:color-mix(in srgb,var(--sea) 30%,transparent)}
+  @media (max-width:600px){table{font-size:13px}th,td{padding:7px 5px 5px}}
+  </style>
+  <section class="compare" id="compare" aria-labelledby="cmpTitle">
+    <div class="cmpw">
+      <h1 id="cmpTitle">Every search, one maze</h1>
+      <p class="lede" id="cmpLede">Each algorithm runs on the same map with the same start and finish.</p>
+      <div class="cmpctl">
+        <div class="seg" id="cmpSrc" role="group" aria-label="Which maze"><button data-v="2d">2D maze</button><button data-v="3d">3D maze</button></div>
+        <label class="check"><input type="checkbox" id="cmpSlow"> Include the slow ones (IDDFS, IDA*, Bellman–Ford, random mouse)</label>
+        <button class="btn primary" id="cmpRun">Run again</button>
+        <span class="note" id="cmpProg" aria-live="polite" style="margin:0"></span>
+      </div>
+      <div class="cmpbody">
+        <figure class="cmpchart">
+          <figcaption>Cells expanded, fewest first</figcaption>
+          <div class="bars" id="cmpBars"></div>
+          <p class="note">Log scale. Blue: shortest route. Grey: a longer route. Brown: any-angle route. Outline: no route.</p>
+        </figure>
+        <div><h2 class="h2">Where each search looked</h2><div class="mult" id="cmpMult"></div></div>
+      </div>
+      <h2 class="h2" style="margin-top:28px">All results</h2>
+      <div class="scroll"><table id="cmpTable"></table></div>
+      <p class="note">Times are averages over repeated runs in this browser and vary by device. JPS counts the jump points it expands; every cell its scans pass over is counted under Touched. Tap a row or a map to watch that search.</p>
+    </div>
+  </section>
+</main>

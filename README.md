@@ -24,3 +24,12 @@ Recursive backtracker, Prim, Kruskal, Wilson, Aldous–Broder, hunt-and-kill, gr
 No build step required. Just open `index.html` in a browser.
 
 The only external dependency is three.js r128 loaded from cdnjs for the 3D view.
+
+## Development
+
+`index.html` is built from `src/`:
+
+- `src/engine.js`: grids, maze generators and all search algorithms (pure JS, also runs in Node)
+- `src/app.js`, `src/app.css`, `src/body.html`: the interface
+
+Rebuild with `python3 build.py`. Run the correctness suite with `node test/run-tests.js`: it checks every optimal algorithm against Dijkstra on random 2D/3D grids, that generators make perfect mazes, and that D* Lite replanning matches a fresh optimum.
